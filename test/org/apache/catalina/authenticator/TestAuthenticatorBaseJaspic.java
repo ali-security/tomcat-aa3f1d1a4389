@@ -127,8 +127,8 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
         registerDefaultProvider(TesterServerAuthModulePassword.class);
 
         Tomcat tomcat = getTomcatInstance();
-        addContext(tomcat, "/a", TesterCallbackHandlerA.class, new TesterServlet());
-        addContext(tomcat, "/b", TesterCallbackHandlerB.class, new TesterServlet());
+        addContext(tomcat, "/a", new TesterServlet());
+        addContext(tomcat, "/b", new TesterServlet());
 
         tomcat.start();
 
@@ -152,8 +152,8 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
         registerDefaultProvider(TesterServerAuthModulePassword.class);
 
         Tomcat tomcat = getTomcatInstance();
-        addContext(tomcat, "/a", TesterCallbackHandlerA.class, new TesterAuthenticateServlet());
-        addContext(tomcat, "/b", TesterCallbackHandlerB.class, new TesterAuthenticateServlet());
+        addContext(tomcat, "/a", new TesterAuthenticateServlet());
+        addContext(tomcat, "/b", new TesterAuthenticateServlet());
 
         tomcat.start();
 
@@ -177,8 +177,8 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
         registerDefaultProvider(TesterServerAuthModulePassword.class);
 
         Tomcat tomcat = getTomcatInstance();
-        addContext(tomcat, "/a", TesterCallbackHandlerA.class, new TesterServlet());
-        addContext(tomcat, "/b", TesterCallbackHandlerB.class, new TesterLogoutServlet());
+        addContext(tomcat, "/a", new TesterServlet());
+        addContext(tomcat, "/b", new TesterLogoutServlet());
 
         tomcat.start();
 
@@ -199,7 +199,7 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
         registerDefaultProvider(TesterServerAuthModulePassword.class);
 
         Tomcat tomcat = getTomcatInstance();
-        addContext(tomcat, "/a", TesterCallbackHandlerA.class, new TesterServlet());
+        addContext(tomcat, "/a", new TesterServlet());
 
         tomcat.start();
 
@@ -224,7 +224,7 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
         registerDefaultProvider(new TesterFailOnceAuthConfigProvider(properties));
 
         Tomcat tomcat = getTomcatInstance();
-        addContext(tomcat, "/a", TesterCallbackHandlerA.class, new TesterServlet());
+        addContext(tomcat, "/a", new TesterServlet());
 
         tomcat.start();
 
@@ -237,16 +237,12 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
     }
 
 
-    private void addContext(Tomcat tomcat, String contextPath,
-            Class<? extends CallbackHandler> callbackHandlerClass, HttpServlet servlet) {
+    private void addContext(Tomcat tomcat, String contextPath, HttpServlet servlet) {
         Context ctx = tomcat.addContext(contextPath, null);
         Tomcat.addServlet(ctx, "servlet", servlet);
         ctx.addServletMappingDecoded("/", "servlet");
-        // Use an Authenticator with a web application specific CallbackHandler
         ctx.setLoginConfig(new LoginConfig("NONE", null, null, null));
-        NonLoginAuthenticator authenticator = new NonLoginAuthenticator();
-        authenticator.setJaspicCallbackHandlerClass(callbackHandlerClass.getName());
-        ctx.getPipeline().addValve(authenticator);
+        ctx.getPipeline().addValve(new NonLoginAuthenticator());
     }
 
 
@@ -271,7 +267,7 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
     private void registerDefaultProvider(Class<? extends ServerAuthModule> moduleClass) {
         Map<String,String> properties = new HashMap<>();
         properties.put(MODULE_KEY, moduleClass.getName());
-        registerDefaultProvider(new SimpleAuthConfigProvider(properties, null));
+        registerDefaultProvider(new TesterPerContextAuthConfigProvider(properties));
     }
 
 
@@ -432,14 +428,42 @@ public class TestAuthenticatorBaseJaspic extends TomcatBaseTest {
 
 
     /*
+     * Tomcat 8.5.14 has no per Authenticator CallbackHandler configuration and
+     * always passes the same CallbackHandler to the provider. To make the web
+     * application specific state observable, this provider selects a web
+     * application specific user store (CallbackHandler) based on the
+     * application context identifier it is asked to create the
+     * ServerAuthConfig for.
+     */
+    public static class TesterPerContextAuthConfigProvider extends SimpleAuthConfigProvider {
+
+        public TesterPerContextAuthConfigProvider(Map<String,String> properties) {
+            super(properties, null);
+        }
+
+        @Override
+        public ServerAuthConfig getServerAuthConfig(String layer, String appContext, CallbackHandler handler)
+                throws AuthException {
+            CallbackHandler contextHandler;
+            if (appContext != null && appContext.endsWith(" /b")) {
+                contextHandler = new TesterCallbackHandlerB();
+            } else {
+                contextHandler = new TesterCallbackHandlerA();
+            }
+            return super.getServerAuthConfig(layer, appContext, contextHandler);
+        }
+    }
+
+
+    /*
      * Fails to create a ServerAuthConfig on the first call.
      */
-    public static class TesterFailOnceAuthConfigProvider extends SimpleAuthConfigProvider {
+    public static class TesterFailOnceAuthConfigProvider extends TesterPerContextAuthConfigProvider {
 
         private final AtomicBoolean failed = new AtomicBoolean(false);
 
         public TesterFailOnceAuthConfigProvider(Map<String,String> properties) {
-            super(properties, null);
+            super(properties);
         }
 
         @Override
