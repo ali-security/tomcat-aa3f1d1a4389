@@ -102,6 +102,24 @@ public class TestAbstractEndpointSni {
     }
 
 
+    /**
+     * A mixed case or absolute (trailing dot) host name must not fall back to
+     * the default configuration and so bypass the check.
+     */
+    @Test
+    public void testMixedCaseAndTrailingDotHostIsRejected() {
+        AbstractEndpoint<?> endpoint = createEndpoint(true);
+        addSslHostConfig(endpoint, "localhost");
+        addSslHostConfig(endpoint, "foobar");
+
+        Assert.assertFalse(endpoint.checkSni(null, "FooBar"));
+        Assert.assertFalse(endpoint.checkSni(null, "foobar."));
+        Assert.assertFalse(endpoint.checkSni("localhost", "FOOBAR."));
+        Assert.assertTrue(endpoint.checkSni("foobar", "FooBar."));
+        Assert.assertTrue(endpoint.checkSni("localhost", "localhost."));
+    }
+
+
     @Test
     public void testSniMatchesHostIsAllowed() {
         AbstractEndpoint<?> endpoint = createEndpoint(true);
