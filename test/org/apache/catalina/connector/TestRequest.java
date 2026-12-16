@@ -910,7 +910,9 @@ public class TestRequest extends TomcatBaseTest {
 
     @Test
     public void testRecycleWithFailingPartDelete() {
-        Request request = new Request();
+        // A bare Request has no Context in this version and setAttribute()
+        // needs one to notify listeners
+        Request request = new TesterRequest();
         request.setCoyoteRequest(new org.apache.coyote.Request());
 
         // State from the current request that must not leak into the next

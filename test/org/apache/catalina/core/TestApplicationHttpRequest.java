@@ -18,6 +18,9 @@ package org.apache.catalina.core;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -31,7 +34,6 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import org.apache.catalina.Context;
-import org.apache.catalina.connector.Request;
 import org.apache.catalina.session.StandardSession;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.catalina.startup.TomcatBaseTest;
@@ -360,11 +362,20 @@ public class TestApplicationHttpRequest extends TomcatBaseTest {
 
     @Test
     public void testRecycleWithFailingSessionEndAccess() {
-        Request connectorRequest = new Request();
-        connectorRequest.setCoyoteRequest(new org.apache.coyote.Request());
+        // A bare connector Request has no Context in this version and NPEs
+        // when the wrapper reads the path elements, so wrap a minimal request
+        HttpServletRequest wrapped = (HttpServletRequest) Proxy.newProxyInstance(
+                TestApplicationHttpRequest.class.getClassLoader(),
+                new Class<?>[] { HttpServletRequest.class },
+                new InvocationHandler() {
+                    @Override
+                    public Object invoke(Object proxy, Method method, Object[] args) {
+                        return null;
+                    }
+                });
 
         ApplicationHttpRequest request = new ApplicationHttpRequest(
-                connectorRequest.getRequest(), new StandardContext(), false);
+                wrapped, new StandardContext(), false);
 
         EndAccessFailSession session = new EndAccessFailSession();
         request.session = session;
