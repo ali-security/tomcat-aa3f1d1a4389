@@ -342,6 +342,21 @@ public class TestFormAuthenticator extends TomcatBaseTest {
     }
 
 
+    /*
+     * Browsers treat \ as / so a leading run of mixed / and \ characters must
+     * not result in a protocol relative redirect either.
+     */
+    @Test
+    public void testSavedRequestUrlNotProtocolRelativeBackslash() {
+        assertEquals("/evil.example/protected",
+                doTestSavedRequestUrl("/\\evil.example/protected", null));
+        assertEquals("/evil.example/protected?a=b",
+                doTestSavedRequestUrl("\\\\evil.example/protected", "a=b"));
+        assertEquals("/evil.example/protected",
+                doTestSavedRequestUrl("//\\/evil.example/protected", null));
+    }
+
+
     @Test
     public void testSavedRequestUrlOnlySlashes() {
         assertEquals("/", doTestSavedRequestUrl("///", null));
