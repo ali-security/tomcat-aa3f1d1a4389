@@ -61,7 +61,6 @@ public class Stream extends AbstractStream implements HeaderEmitter {
     private final Http2UpgradeHandler handler;
     private final StreamStateMachine state;
     private final Object connectionAllocationLock = new Object();
-
     /*
      * Protect against mis-counting of active streams. The count of active
      * streams is used to enforce the maximum concurrent streams limit so a
@@ -180,7 +179,7 @@ public class Stream extends AbstractStream implements HeaderEmitter {
     final void cancelAllocationRequests() {
         // Cancel wait on stream allocation request (if any)
         synchronized (this) {
-            this.notify();
+            this.notifyAll();
         }
         // Cancel wait on connection allocation request (if any)
         synchronized (connectionAllocationLock) {
@@ -203,7 +202,7 @@ public class Stream extends AbstractStream implements HeaderEmitter {
         boolean notify = getWindowSize() < 1;
         super.incrementWindowSize(windowSizeIncrement);
         if (notify && getWindowSize() > 0) {
-            notify();
+            notifyAll();
         }
     }
 
