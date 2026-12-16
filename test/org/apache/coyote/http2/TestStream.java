@@ -102,6 +102,8 @@ public class TestStream extends Http2TestBase {
         Tomcat tomcat = getTomcatInstance();
 
         Context ctxt = tomcat.addContext("", null);
+        Tomcat.addServlet(ctxt, "simple", new SimpleServlet());
+        ctxt.addServletMappingDecoded("/simple", "simple");
         Tomcat.addServlet(ctxt, "pathparam", new PathParam());
         ctxt.addServletMappingDecoded("/*", "pathparam");
 
